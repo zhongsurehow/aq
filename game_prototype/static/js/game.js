@@ -90,6 +90,12 @@ document.addEventListener('DOMContentLoaded', () => {
             playersListEl.appendChild(playerDiv);
         }
 
+        // Update Wuxing element display
+        const wuxingEl = document.getElementById('wuxing-element');
+        if (wuxingEl) {
+            wuxingEl.textContent = gameState.wuxing;
+        }
+
         // Update this client's player hand
         const me = gameState.players[my_player_id];
         playerHandEl.innerHTML = '';
@@ -97,6 +103,9 @@ document.addEventListener('DOMContentLoaded', () => {
             me.hand.forEach(card => {
                 const cardDiv = document.createElement('div');
                 cardDiv.className = 'card';
+                if (card.element === gameState.wuxing) {
+                    cardDiv.classList.add('boosted');
+                }
                 cardDiv.dataset.cardId = card.id;
                 cardDiv.innerHTML = `
                     <strong>${card.name}</strong>

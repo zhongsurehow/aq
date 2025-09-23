@@ -207,3 +207,22 @@ button:hover {
 .log-action-end_turn .log-message {
     color: #e76f51;
 }
+
+#wuxing-info {
+    text-align: center;
+    margin-top: 10px;
+    padding: 10px;
+    background-color: #fdf5e6;
+    border: 1px solid #e0ddcf;
+    border-radius: 5px;
+}
+
+#wuxing-element {
+    font-size: 1.2em;
+    color: #d9534f;
+}
+
+.card.boosted {
+    box-shadow: 0 0 15px 5px #f0ad4e;
+    border-color: #f0ad4e;
+}

@@ -30,6 +30,10 @@ class Game:
     def apply_effects(self, player_id: str, card_effects: list[dict], card_element: str):
         """Applies a list of card effects to the game state using a data-driven approach."""
         is_boosted = (card_element == self.state.wuxing)
+        if is_boosted:
+            message = f"Heavenly Opportunity! The power of {card_element} is amplified."
+            self._add_log("WUXING_BONUS", player_id, {"element": card_element}, message)
+
         for effect in card_effects:
             effect_type = effect.get("type")
             handler = EFFECT_HANDLERS.get(effect_type)
