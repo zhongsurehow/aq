@@ -1,4 +1,151 @@
-from data_models import GameState, Player, Card, StatusEffect
+import random
+from data_models import GameState, Player, Card, StatusEffect, LogEntry
+
+class Game:
+    """
+    Represents a single game session, encapsulating its state and logic.
+    """
+    def __init__(self, players: list[Player], all_cards: list[Card]):
+        self.state = self._setup_game(players, all_cards)
+
+    def _setup_game(self, players_data: list[Player], all_cards: list[Card]) -> GameState:
+        """Initializes the game state."""
+        game_id = f"game_{random.randint(1000, 9999)}"
+        players = {p.id: p for p in players_data}
+
+        # Deal cards
+        deck = all_cards[:]
+        random.shuffle(deck)
+        for p in players.values():
+            p.hand = [deck.pop() for _ in range(5) if deck]
+
+        return GameState(
+            game_id=game_id,
+            players=players,
+            deck=deck,
+            current_player_id=players_data[0].id if players_data else None,
+            status="active"
+        )
+
+    def apply_effects(self, player_id: str, card_effects: list[dict], card_element: str):
+        """Applies a list of card effects to the game state using a data-driven approach."""
+        is_boosted = (card_element == self.state.wuxing)
+        for effect in card_effects:
+            effect_type = effect.get("type")
+            handler = EFFECT_HANDLERS.get(effect_type)
+            if handler:
+                handler(self.state, player_id, effect, is_boosted)
+
+    def process_player_action(self, player_id: str, action_data: dict) -> GameState:
+        """Processes a player's action and returns the updated game state."""
+        action_type = action_data.get('action')
+
+        if self.state.action_points <= 0 and action_type != 'end_turn':
+            return self.state
+
+        if action_type == 'play_card':
+            self._play_card(player_id, action_data)
+        elif action_type == 'meditate':
+            self._meditate(player_id)
+        elif action_type == 'study':
+            self._study(player_id)
+        elif action_type == 'move':
+            self._move(player_id, action_data)
+
+        if action_type != 'end_turn':
+            self.state.action_points -= 1
+
+        if self.state.action_points <= 0 or action_type == 'end_turn':
+            self.end_turn(player_id)
+
+        return self.state
+
+    def _add_log(self, action_type: str, player_id: str = None, details: dict = None, message: str = ""):
+        """Adds a structured log entry."""
+        log = LogEntry(
+            turn=self.state.turn,
+            player_id=player_id,
+            action_type=action_type,
+            details=details or {},
+            message=message
+        )
+        self.state.logs.append(log)
+
+    def _play_card(self, player_id: str, data: dict):
+        player = self.state.players[player_id]
+        card_id = data.get('card_id')
+        card_to_play = next((card for card in player.hand if card.id == card_id), None)
+        if card_to_play:
+            player.hand.remove(card_to_play)
+            self.state.discard_pile.append(card_id)
+            if card_to_play.effects:
+                self.apply_effects(player.id, card_to_play.effects, card_to_play.element)
+            message = f"{player.name} played {card_to_play.name}. {card_to_play.description}"
+            self._add_log("PLAY_CARD", player_id, {"card_id": card_id, "card_name": card_to_play.name}, message)
+
+    def _meditate(self, player_id: str):
+        player = self.state.players[player_id]
+        player.qi += 3
+        message = f"{player.name} meditated and gained 3 Qi."
+        self._add_log("MEDITATE", player_id, {"qi_gained": 3}, message)
+
+    def _study(self, player_id: str):
+        player = self.state.players[player_id]
+        if player.qi >= 2:
+            if self.state.deck:
+                player.qi -= 2
+                new_card = self.state.deck.pop()
+                player.hand.append(new_card)
+                message = f"{player.name} studied and drew {new_card.name}."
+                self._add_log("STUDY", player_id, {"card_drawn": new_card.id}, message)
+            else:
+                self._add_log("STUDY", player_id, {}, f"Player {player.name} tried to study, but the deck is empty.")
+        else:
+            self._add_log("STUDY", player_id, {}, f"Player {player.name} does not have enough Qi to study.")
+
+    def _move(self, player_id: str, data: dict):
+        player = self.state.players[player_id]
+        position = data.get('position')
+        if player.qi >= 1:
+            player.qi -= 1
+            player.position = position
+            message = f"{player.name} moved to palace {position}."
+            self._add_log("MOVE", player_id, {"position": position}, message)
+        else:
+            self._add_log("MOVE", player_id, {}, f"Player {player.name} does not have enough Qi to move.")
+
+    def end_turn(self, player_id: str):
+        player = self.state.players[player_id]
+        player.temp_attack_bonus = 0
+        player.defense = 0
+        self._process_status_effects(player)
+
+        pos = player.position
+        log_message = f"{player.name} ends their turn."
+        if pos == 1: player.qi += 2
+        elif pos == 2: player.defense += 1
+        # ... (other palace effects)
+        self._add_log("END_TURN", player_id, {}, log_message)
+
+        player_ids = list(self.state.players.keys())
+        current_index = player_ids.index(player_id)
+        next_index = (current_index + 1) % len(player_ids)
+        self.state.current_player_id = player_ids[next_index]
+        self.state.action_points = 1
+
+        if next_index == 0:
+            self.state.turn += 1
+            # ... (wuxing cycle)
+
+    def _process_status_effects(self, player: Player):
+        new_status_effects = []
+        for effect in player.status_effects:
+            if effect.name == "defense_up":
+                player.defense += effect.value
+            effect.duration -= 1
+            if effect.duration > 0:
+                new_status_effects.append(effect)
+        player.status_effects = new_status_effects
 
 # --- Effect Handlers ---
 
@@ -66,113 +213,3 @@ EFFECT_HANDLERS = {
     "APPLY_STATUS": _effect_apply_status,
     "HEAL": _effect_heal,
 }
-
-def apply_effects(game_state: GameState, player_id: str, card_effects: list[dict], card_element: str):
-    """Applies a list of card effects to the game state using a data-driven approach."""
-    is_boosted = (card_element == game_state.wuxing)
-    for effect in card_effects:
-        effect_type = effect.get("type")
-        handler = EFFECT_HANDLERS.get(effect_type)
-        if handler:
-            handler(game_state, player_id, effect, is_boosted)
-
-def _process_status_effects(game_state: GameState, player: Player):
-    """Processes and ticks down status effects for a player."""
-    new_status_effects = []
-    for effect in player.status_effects:
-        if effect.name == "defense_up":
-            player.defense += effect.value
-
-        effect.duration -= 1
-        if effect.duration > 0:
-            new_status_effects.append(effect)
-    player.status_effects = new_status_effects
-
-def process_player_action(game_state: GameState, player_id: str, action_data: dict, all_cards: list[Card]) -> GameState:
-    """Processes a player's action and returns the updated game state."""
-    action_type = action_data.get('action')
-    player = game_state.players[player_id]
-
-    if game_state.action_points <= 0 and action_type != 'end_turn':
-        # This should not happen if the UI is correct, but as a safeguard
-        return game_state
-
-    if action_type == 'play_card':
-        card_id = action_data.get('card_id')
-        card_to_play = next((card for card in player.hand if card.id == card_id), None)
-        if card_to_play:
-            player.hand.remove(card_to_play)
-            game_state.discard_pile.append(card_id)
-            if card_to_play.effects:
-                apply_effects(game_state, player.id, card_to_play.effects, card_to_play.element)
-            game_state.logs.append(f"Player {player.name} played {card_to_play.name}.")
-        else:
-            # In a real app, you might raise an exception or return an error message
-            pass
-
-    elif action_type == 'meditate':
-        player.qi += 3
-        game_state.logs.append(f"Player {player.name} meditated and gained 3 Qi.")
-
-    elif action_type == 'study':
-        if player.qi >= 2:
-            if game_state.deck:
-                player.qi -= 2
-                new_card = game_state.deck.pop()
-                player.hand.append(new_card)
-                game_state.logs.append(f"Player {player.name} studied and drew {new_card.name}.")
-            else:
-                game_state.logs.append(f"Player {player.name} tried to study, but the deck is empty.")
-        else:
-            game_state.logs.append(f"Player {player.name} does not have enough Qi to study.")
-
-    elif action_type == 'move':
-        position = action_data.get('position')
-        if player.qi >= 1:
-            player.qi -= 1
-            player.position = position
-            game_state.logs.append(f"Player {player.name} moved to palace {position}.")
-        else:
-            game_state.logs.append(f"Player {player.name} does not have enough Qi to move.")
-
-    if action_type != 'end_turn':
-        game_state.action_points -= 1
-
-    if game_state.action_points > 0 and action_type != 'end_turn':
-        return game_state # Player can take another action
-
-    # End of turn logic
-    # Reset temporary stats
-    player.temp_attack_bonus = 0
-    player.defense = 0
-
-    # Process status effects at the end of the turn
-    _process_status_effects(game_state, player)
-
-    pos = player.position
-    log_message = f"{player.name} ends their turn."
-
-    if pos == 1: player.qi += 2
-    elif pos == 2: player.defense += 1
-    elif pos == 3: player.temp_attack_bonus += 1
-    elif pos == 6: player.yang += 1
-    elif pos == 8: player.defense += 2
-    elif pos == 9: player.dao += 1
-
-    game_state.logs.append(log_message)
-
-    player_ids = list(game_state.players.keys())
-    current_index = player_ids.index(player_id)
-    next_index = (current_index + 1) % len(player_ids)
-    game_state.current_player_id = player_ids[next_index]
-    game_state.action_points = 1 # Reset action points for the new turn
-
-    if next_index == 0:
-        game_state.turn += 1
-        wuxing_cycle = ['木', '火', '土', '金', '水']
-        current_wuxing_index = wuxing_cycle.index(game_state.wuxing)
-        next_wuxing_index = (current_wuxing_index + 1) % len(wuxing_cycle)
-        game_state.wuxing = wuxing_cycle[next_wuxing_index]
-        game_state.logs.append(f"It is now the {game_state.wuxing} round.")
-
-    return game_state

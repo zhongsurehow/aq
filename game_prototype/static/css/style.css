@@ -169,15 +169,41 @@ button:hover {
 
 
 #game-log {
-    height: 150px;
+    height: 200px;
     overflow-y: auto;
     background: #fdfdfd;
     border: 1px solid #eee;
     padding: 10px;
     font-family: monospace;
+    display: flex;
+    flex-direction: column;
 }
 
-#game-log p {
-    margin: 0 0 5px 0;
-    padding: 0;
+.log-entry {
+    padding: 4px;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.log-entry:last-child {
+    border-bottom: none;
+}
+
+.log-turn {
+    font-weight: bold;
+    color: #999;
+    margin-right: 10px;
+}
+
+.log-player {
+    font-weight: bold;
+    color: #3a8dca;
+    margin-right: 10px;
+}
+
+.log-action-play_card .log-message {
+    color: #2a9d8f;
+}
+
+.log-action-end_turn .log-message {
+    color: #e76f51;
 }

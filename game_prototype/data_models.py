@@ -58,3 +58,10 @@ class GameState(BaseModel):
     logs: List[Dict[str, Any]] = Field(default_factory=list)
     status: str = "waiting_for_players"
     winner: Optional[str] = None
+
+class LogEntry(BaseModel):
+    turn: int
+    player_id: Optional[str] = None
+    action_type: str
+    details: Dict[str, Any]
+    message: str

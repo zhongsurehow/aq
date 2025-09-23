@@ -2,169 +2,123 @@ import json
 import random
 import uuid
 from flask import Flask, render_template, request
-from flask_socketio import SocketIO, emit
+from flask_socketio import SocketIO, emit, join_room, leave_room
 
-# Import from the renamed data_models.py file
-from data_models import GameState, Player, Card
-from game_logic import process_player_action
+from data_models import Player, Card
+from game_logic import Game
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'secret!'
 socketio = SocketIO(app)
 
-# In-memory storage for game states and player sessions
-games: dict[str, GameState] = {}
-player_sessions: dict[str, tuple[str, str]] = {} # sid -> (game_id, player_id)
-all_cards: list[Card] = []
+class GameManager:
+    """Manages all active games and player sessions."""
+    def __init__(self):
+        self.games: dict[str, Game] = {}
+        self.player_sessions: dict[str, tuple[str, str]] = {} # sid -> (game_id, player_id)
+        self.all_cards: list[Card] = []
+        self._load_game_data()
 
+    def _load_game_data(self):
+        """Loads card data from JSON file."""
+        try:
+            with open('data/cards.json', 'r', encoding='utf-8') as f:
+                cards_data = json.load(f).get('cards', {})
+                self.all_cards = [Card(**data) for data in cards_data.values()]
+            print(f"Loaded {len(self.all_cards)} cards.")
+        except Exception as e:
+            print(f"Error loading card data: {e}")
 
-def load_game_data():
-    """Loads all game data from JSON files."""
-    global all_cards
-    try:
-        with open('data/cards.json', 'r', encoding='utf-8') as f:
-            cards_data = json.load(f)
-            # The actual card definitions are under the "cards" key.
-            # The Card model expects a list of dictionaries, not a dictionary of dictionaries.
-            raw_card_list = list(cards_data.get('cards', {}).values())
-            all_cards = [Card(**card_data) for card_data in raw_card_list]
-        print(f"Loaded {len(all_cards)} cards.")
-    except FileNotFoundError:
-        print("Error: data/cards.json not found.")
-    except json.JSONDecodeError:
-        print("Error: Could not decode data/cards.json.")
-    except Exception as e:
-        print(f"An error occurred while loading card data: {e}")
+    def create_game(self, num_players: int, player_names: list[str]) -> Game:
+        """Creates a new game and adds it to the manager."""
+        players = [Player(id=f"player_{uuid.uuid4().hex[:6]}", name=name) for name in player_names]
+        game = Game(players, self.all_cards)
+        self.games[game.state.game_id] = game
+        print(f"New game created with ID: {game.state.game_id}")
+        return game
 
+    def join_game(self, sid: str, game_id: str) -> tuple[Game, str] | tuple[None, None]:
+        """Assigns a session to a player slot in a game."""
+        game = self.games.get(game_id)
+        if not game:
+            return None, None
 
-def setup_game(num_players: int, player_names: list[str]) -> GameState:
-    """
-    Sets up a new game state, creates players, and deals cards.
-    """
-    if not all_cards:
-        print("Cannot setup game, no cards loaded.")
-        return None
+        assigned_player_ids = {p_id for g_id, p_id in self.player_sessions.values() if g_id == game_id}
+        unassigned_players = [p.id for p in game.state.players.values() if p.id not in assigned_player_ids]
 
-    game_id = f"game_{uuid.uuid4().hex[:8]}"
-    players = {}
-    player_ids = []
+        if not unassigned_players:
+            return None, None
 
-    for i in range(num_players):
-        player_id = f"player_{uuid.uuid4().hex[:6]}"
-        player_ids.append(player_id)
-        player_name = player_names[i] if i < len(player_names) and player_names[i] else f"Player {i+1}"
+        player_id = unassigned_players[0]
+        self.player_sessions[sid] = (game_id, player_id)
+        return game, player_id
 
-        # Create a new player
-        new_player = Player(id=player_id, name=player_name)
+    def get_game_and_player_for_sid(self, sid: str) -> tuple[Game, str] | tuple[None, None]:
+        """Gets the game and player ID for a given session ID."""
+        session_data = self.player_sessions.get(sid)
+        if not session_data:
+            return None, None
+        game_id, player_id = session_data
+        return self.games.get(game_id), player_id
 
-        # Deal 5 cards to the player
-        random.shuffle(all_cards)
-        new_player.hand = all_cards[:5]
+    def remove_session(self, sid: str):
+        """Removes a player session."""
+        if sid in self.player_sessions:
+            del self.player_sessions[sid]
 
-        players[player_id] = new_player
+# --- Global Instance ---
+game_manager = GameManager()
 
-    # Create the game state
-    new_game_state = GameState(
-        game_id=game_id,
-        players=players,
-        deck=all_cards,
-        current_player_id=player_ids[0] if player_ids else None,
-        status="active"
-    )
-    random.shuffle(new_game_state.deck)
-
-    return new_game_state
+# --- Socket.IO Event Handlers ---
 
 @app.route('/')
 def index():
-    """Serve the main game page."""
-    # The actual HTML file will be created in a later step
     return render_template('index.html')
-
-from flask_socketio import join_room, leave_room
 
 @socketio.on('connect')
 def handle_connect():
-    """A new client has connected."""
     print(f"Client connected: {request.sid}")
 
 @socketio.on('disconnect')
 def handle_disconnect():
-    """A client has disconnected."""
     print(f"Client disconnected: {request.sid}")
-    # Remove player from session tracking
-    if request.sid in player_sessions:
-        del player_sessions[request.sid]
+    game_manager.remove_session(request.sid)
 
 @socketio.on('start_game')
 def handle_start_game(data):
-    """Starts a new game and returns the game_id."""
     num_players = data.get('num_players', 2)
-    player_names = data.get('player_names', [])
-
-    game_state = setup_game(num_players, player_names)
-    if game_state:
-        game_id = game_state.game_id
-        games[game_id] = game_state
-        print(f"New game created with ID: {game_id}")
-        emit('game_created', {'game_id': game_id})
-    else:
-        emit('error', {'message': 'Failed to start game.'})
+    player_names = [f"Player {i+1}" for i in range(num_players)]
+    game = game_manager.create_game(num_players, player_names)
+    if game:
+        emit('game_created', {'game_id': game.state.game_id})
 
 @socketio.on('join_game')
 def handle_join_game(data):
-    """Assigns a player to a game and a player slot."""
     game_id = data.get('game_id')
-    game_state = games.get(game_id)
-
-    if not game_state:
+    game, player_id = game_manager.join_game(request.sid, game_id)
+    if game and player_id:
+        join_room(game_id)
+        print(f"Client {request.sid} joined game {game_id} as player {player_id}")
+        emit('player_assignment', {'player_id': player_id})
+        socketio.emit('game_state_update', game.state.model_dump(), to=game_id)
+    elif not game:
         emit('error', {'message': 'Game not found.'})
-        return
-
-    # Find an unassigned player slot
-    assigned_player_ids = {p_id for g_id, p_id in player_sessions.values()}
-    unassigned_players = [p_id for p_id in game_state.players if p_id not in assigned_player_ids]
-
-    if not unassigned_players:
+    else:
         emit('error', {'message': 'Game is full.'})
-        return
-
-    player_id = unassigned_players[0]
-    player_sessions[request.sid] = (game_id, player_id)
-    join_room(game_id)
-
-    print(f"Client {request.sid} joined game {game_id} as player {player_id}")
-
-    # Notify the client of their assignment and send the initial game state
-    emit('player_assignment', {'player_id': player_id})
-    socketio.emit('game_state_update', game_state.model_dump(), to=game_id)
-
 
 @socketio.on('player_action')
 def handle_player_action(data):
-    """Handles actions sent by players by delegating to the game logic module."""
-    session_data = player_sessions.get(request.sid)
-    if not session_data:
+    game, player_id = game_manager.get_game_and_player_for_sid(request.sid)
+    if not game:
         emit('error', {'message': 'You are not in a game.'})
         return
 
-    game_id, player_id = session_data
-    game_state = games.get(game_id)
-
-    if not game_state or game_state.status != 'active':
-        return
-
-    if player_id != game_state.current_player_id:
+    if player_id != game.state.current_player_id:
         emit('error', {'message': 'Not your turn!'})
         return
 
-    # Delegate action processing to the game logic module
-    games[game_id] = process_player_action(game_state, player_id, data, all_cards)
-
-    # Broadcast the updated game state to the room
-    socketio.emit('game_state_update', games[game_id].model_dump(), to=game_id)
-
+    game.process_player_action(player_id, data)
+    socketio.emit('game_state_update', game.state.model_dump(), to=game.state.game_id)
 
 if __name__ == '__main__':
-    load_game_data()
     socketio.run(app, host='0.0.0.0', port=9000, debug=True, allow_unsafe_werkzeug=True)

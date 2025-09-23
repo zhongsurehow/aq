@@ -133,9 +133,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    function addLog(message) {
-        const logEntry = document.createElement('p');
-        logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+    function addLog(log) {
+        const logEntry = document.createElement('div');
+        logEntry.classList.add('log-entry', `log-action-${log.action_type.toLowerCase()}`);
+
+        let html = `<span class="log-turn">T${log.turn}</span>`;
+        if (log.player_id) {
+            html += `<span class="log-player">P${log.player_id.slice(-2)}</span>`;
+        }
+        html += `<span class="log-message">${log.message}</span>`;
+
+        logEntry.innerHTML = html;
         gameLogEl.appendChild(logEntry);
         gameLogEl.scrollTop = gameLogEl.scrollHeight; // Auto-scroll
     }
