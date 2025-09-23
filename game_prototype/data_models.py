@@ -13,9 +13,9 @@ class Card(BaseModel):
     category: Optional[str] = None
     element: str
     cost: int
-    power: int
+    power: Optional[int] = 0
     description: str
-    effect: Optional[str] = None
+    effects: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
     link: Optional[str] = None
 
 class Player(BaseModel):

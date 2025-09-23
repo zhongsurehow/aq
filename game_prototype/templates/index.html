@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天机变 - 易经策略游戏</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+</head>
+<body>
+    <div id="game-container">
+        <header>
+            <h1>天机变</h1>
+            <div id="game-info">
+                <p><strong>Status:</strong> <span id="game-status">Waiting for game to start...</span></p>
+                <p><strong>Current Player:</strong> <span id="current-player">N/A</span></p>
+            </div>
+        </header>
+
+        <main id="main-content">
+            <div id="game-board">
+                <h2>Game Board</h2>
+                <div id="board-zones">
+                    <div class="zone" id="zone-tian">天</div>
+                    <div class="zone" id="zone-ren">人</div>
+                    <div class="zone" id="zone-di">地</div>
+                </div>
+            </div>
+
+            <div id="players-container">
+                <h2>Players</h2>
+                <div id="players-list">
+                    <!-- Player info will be dynamically inserted here -->
+                </div>
+            </div>
+        </main>
+
+        <div id="player-hand-container">
+            <h2>Your Hand</h2>
+            <div id="player-hand">
+                <!-- Player's cards will be dynamically inserted here -->
+            </div>
+        </div>
+
+        <div id="controls">
+            <h2>Controls</h2>
+            <div id="start-controls">
+                <label for="num-players">Number of Players:</label>
+                <input type="number" id="num-players" value="2" min="1" max="4">
+                <button id="start-game-btn">Start New Game</button>
+            </div>
+            <div id="game-actions" style="display: none;">
+                <button id="play-card-btn">Play Selected Card</button>
+                <button id="end-turn-btn">End Turn</button>
+            </div>
+        </div>
+
+        <div id="game-log-container">
+            <h2>Game Log</h2>
+            <div id="game-log"></div>
+        </div>
+    </div>
+
+    <script src="/static/js/game.js"></script>
+</body>
+</html>

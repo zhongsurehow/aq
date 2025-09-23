@@ -18,9 +18,9 @@ import os
 parent_dir = os.path.dirname(os.path.dirname(__file__))
 sys.path.insert(0, parent_dir)
 
-# 直接导入models.py中的GameState
+# 直接导入data_models.py中的GameState
 import importlib.util
-spec = importlib.util.spec_from_file_location("models_file", os.path.join(parent_dir, "models.py"))
+spec = importlib.util.spec_from_file_location("data_models_file", os.path.join(parent_dir, "data_models.py"))
 models_module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(models_module)
 GameState = models_module.GameState
