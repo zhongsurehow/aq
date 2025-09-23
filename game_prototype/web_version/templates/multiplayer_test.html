@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>天机变 - 多人游戏测试</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 50%, #0f0f23 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        .player-card {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 10px;
+            transition: all 0.3s ease;
+        }
+        .player-card:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+        .btn {
+            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            border-radius: 8px;
+            color: white;
+            padding: 12px 24px;
+            margin: 5px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        .status-connected { color: #10b981; }
+        .status-disconnected { color: #ef4444; }
+        .status-waiting { color: #f59e0b; }
+    </style>
+</head>
+<body>
+    <div id="app" class="container mx-auto p-6">
+        <h1 class="text-4xl font-bold text-center mb-8 bg-gradient-to-r from-yellow-400 to-orange-500 bg-clip-text text-transparent">
+            天机变 - 多人游戏测试
+        </h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <!-- 玩家1 -->
+            <div class="player-card">
+                <h3 class="text-xl font-bold mb-4">玩家1 (主机)</h3>
+                <div class="mb-4">
+                    <label class="block mb-2">游戏ID:</label>
+                    <input v-model="gameId" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="自动生成">
+                </div>
+                <div class="mb-4">
+                    <label class="block mb-2">玩家名称:</label>
+                    <input v-model="player1Name" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="玩家1">
+                </div>
+                <button @click="createGame" :disabled="gameCreated" class="btn w-full">
+                    <span v-if="gameCreated">游戏已创建</span>
+                    <span v-else>创建游戏</span>
+                </button>
+                <div v-if="gameCreated" class="mt-4">
+                    <p class="text-green-400">游戏ID: {{ gameId }}</p>
+                    <p class="text-green-400">玩家ID: {{ player1Id }}</p>
+                    <button @click="openGameWindow(player1Id)" class="btn w-full mt-2">
+                        打开游戏窗口
+                    </button>
+                </div>
+            </div>
+
+            <!-- 玩家2 -->
+            <div class="player-card">
+                <h3 class="text-xl font-bold mb-4">玩家2</h3>
+                <div class="mb-4">
+                    <label class="block mb-2">游戏ID:</label>
+                    <input v-model="joinGameId" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="输入游戏ID">
+                </div>
+                <div class="mb-4">
+                    <label class="block mb-2">玩家名称:</label>
+                    <input v-model="player2Name" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="玩家2">
+                </div>
+                <button @click="joinGame(2)" :disabled="!gameCreated || player2Joined" class="btn w-full">
+                    <span v-if="player2Joined">已加入游戏</span>
+                    <span v-else>加入游戏</span>
+                </button>
+                <div v-if="player2Joined" class="mt-4">
+                    <p class="text-green-400">玩家ID: {{ player2Id }}</p>
+                    <button @click="openGameWindow(player2Id)" class="btn w-full mt-2">
+                        打开游戏窗口
+                    </button>
+                </div>
+            </div>
+
+            <!-- 玩家3 -->
+            <div class="player-card">
+                <h3 class="text-xl font-bold mb-4">玩家3</h3>
+                <div class="mb-4">
+                    <label class="block mb-2">游戏ID:</label>
+                    <input v-model="joinGameId" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="输入游戏ID" readonly>
+                </div>
+                <div class="mb-4">
+                    <label class="block mb-2">玩家名称:</label>
+                    <input v-model="player3Name" type="text" class="w-full p-2 rounded bg-gray-800 text-white" placeholder="玩家3">
+                </div>
+                <button @click="joinGame(3)" :disabled="!gameCreated || player3Joined" class="btn w-full">
+                    <span v-if="player3Joined">已加入游戏</span>
+                    <span v-else>加入游戏</span>
+                </button>
+                <div v-if="player3Joined" class="mt-4">
+                    <p class="text-green-400">玩家ID: {{ player3Id }}</p>
+                    <button @click="openGameWindow(player3Id)" class="btn w-full mt-2">
+                        打开游戏窗口
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏控制 -->
+        <div v-if="gameCreated" class="player-card mt-6">
+            <h3 class="text-xl font-bold mb-4">游戏控制</h3>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <button @click="startGame" :disabled="!canStartGame" class="btn">
+                    开始游戏
+                </button>
+                <button @click="resetGame" class="btn bg-red-600">
+                    重置游戏
+                </button>
+                <button @click="showGameStatus" class="btn bg-blue-600">
+                    查看游戏状态
+                </button>
+            </div>
+        </div>
+
+        <!-- 状态显示 -->
+        <div v-if="gameStatus" class="player-card mt-6">
+            <h3 class="text-xl font-bold mb-4">游戏状态</h3>
+            <pre class="bg-gray-800 p-4 rounded text-sm overflow-auto" v-text="gameStatus"></pre>
+        </div>
+
+        <!-- 日志 -->
+        <div class="player-card mt-6">
+            <h3 class="text-xl font-bold mb-4">操作日志</h3>
+            <div class="bg-gray-800 p-4 rounded h-40 overflow-y-auto">
+                <div v-for="log in logs" :key="log.id" class="text-sm mb-1">
+                    <span class="text-gray-400">[<span v-text="log.time"></span>]</span>
+                    <span :class="log.type === 'error' ? 'text-red-400' : log.type === 'success' ? 'text-green-400' : 'text-white'">
+                        <span v-text="log.message"></span>
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    gameId: '',
+                    joinGameId: '',
+                    player1Name: '玩家1',
+                    player2Name: '玩家2',
+                    player3Name: '玩家3',
+                    player1Id: '',
+                    player2Id: '',
+                    player3Id: '',
+                    gameCreated: false,
+                    player2Joined: false,
+                    player3Joined: false,
+                    gameStatus: null,
+                    logs: []
+                }
+            },
+            computed: {
+                canStartGame() {
+                    return this.gameCreated && (this.player2Joined || this.player3Joined);
+                }
+            },
+            methods: {
+                generateId() {
+                    return Math.random().toString(36).substr(2, 9);
+                },
+                
+                addLog(message, type = 'info') {
+                    this.logs.unshift({
+                        id: Date.now(),
+                        time: new Date().toLocaleTimeString(),
+                        message,
+                        type
+                    });
+                    if (this.logs.length > 50) {
+                        this.logs.pop();
+                    }
+                },
+
+                async createGame() {
+                    try {
+                        this.gameId = this.generateId();
+                        this.joinGameId = this.gameId;
+                        
+                        const response = await fetch('/api/create_game', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                game_id: this.gameId,
+                                player_name: this.player1Name
+                            })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                            this.player1Id = data.player_id;
+                            this.gameCreated = true;
+                            this.addLog(`游戏创建成功！游戏ID: ${this.gameId}`, 'success');
+                        } else {
+                            this.addLog(`创建游戏失败: ${data.message}`, 'error');
+                        }
+                    } catch (error) {
+                        this.addLog(`创建游戏出错: ${error.message}`, 'error');
+                    }
+                },
+
+                async joinGame(playerNum) {
+                    try {
+                        const playerName = playerNum === 2 ? this.player2Name : this.player3Name;
+                        
+                        const response = await fetch('/api/join_game', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                game_id: this.joinGameId,
+                                player_name: playerName
+                            })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                            if (playerNum === 2) {
+                                this.player2Id = data.player_id;
+                                this.player2Joined = true;
+                            } else {
+                                this.player3Id = data.player_id;
+                                this.player3Joined = true;
+                            }
+                            this.addLog(`${playerName} 加入游戏成功！`, 'success');
+                        } else {
+                            this.addLog(`${playerName} 加入游戏失败: ${data.message}`, 'error');
+                        }
+                    } catch (error) {
+                        this.addLog(`加入游戏出错: ${error.message}`, 'error');
+                    }
+                },
+
+                async startGame() {
+                    try {
+                        const response = await fetch('/api/start_game', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                game_id: this.gameId
+                            })
+                        });
+                        
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                            this.addLog('游戏开始！', 'success');
+                        } else {
+                            this.addLog(`开始游戏失败: ${data.message}`, 'error');
+                        }
+                    } catch (error) {
+                        this.addLog(`开始游戏出错: ${error.message}`, 'error');
+                    }
+                },
+
+                async showGameStatus() {
+                    try {
+                        const response = await fetch(`/api/game_status/${this.gameId}`);
+                        const data = await response.json();
+                        
+                        if (data.success) {
+                            this.gameStatus = JSON.stringify(data.game_state, null, 2);
+                            this.addLog('游戏状态已更新', 'success');
+                        } else {
+                            this.addLog(`获取游戏状态失败: ${data.message}`, 'error');
+                        }
+                    } catch (error) {
+                        this.addLog(`获取游戏状态出错: ${error.message}`, 'error');
+                    }
+                },
+
+                resetGame() {
+                    this.gameId = '';
+                    this.joinGameId = '';
+                    this.player1Id = '';
+                    this.player2Id = '';
+                    this.player3Id = '';
+                    this.gameCreated = false;
+                    this.player2Joined = false;
+                    this.player3Joined = false;
+                    this.gameStatus = null;
+                    this.addLog('游戏已重置', 'info');
+                },
+
+                openGameWindow(playerId) {
+                    const url = `/game?game_id=${this.gameId}&player_id=${playerId}`;
+                    window.open(url, `player_${playerId}`, 'width=1200,height=800');
+                    this.addLog(`为玩家 ${playerId} 打开游戏窗口`, 'info');
+                }
+            },
+            
+            mounted() {
+                this.addLog('多人游戏测试页面已加载', 'success');
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>

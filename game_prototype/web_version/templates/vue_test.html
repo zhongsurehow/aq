@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue.js 测试页面</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+</head>
+<body>
+    <div id="app">
+        <h1>[[ message ]]</h1>
+        <p>计数器: [[ count ]]</p>
+        <button @click="increment">点击增加</button>
+        <button @click="showCodex = !showCodex">切换图鉴</button>
+        <div v-if="showCodex">
+            <p>图鉴已打开！</p>
+            <p>过滤器: [[ codexFilter ]]</p>
+        </div>
+    </div>
+
+    <script>
+        console.log('开始Vue测试...');
+        console.log('Vue对象:', typeof Vue);
+        
+        if (typeof Vue === 'undefined') {
+            console.error('Vue.js未加载！');
+        } else {
+            console.log('Vue.js加载成功');
+            
+            const { createApp } = Vue;
+            console.log('createApp函数:', typeof createApp);
+            
+            try {
+                const app = createApp({
+                    delimiters: ['[[', ']]'],
+                    data() {
+                        return {
+                            message: 'Vue.js 工作正常！',
+                            count: 0,
+                            showCodex: false,
+                            codexFilter: 'all'
+                        }
+                    },
+                    methods: {
+                        increment() {
+                            this.count++;
+                            console.log('计数器增加到:', this.count);
+                        }
+                    },
+                    mounted() {
+                        console.log('Vue应用已挂载！');
+                        console.log('初始数据:', this.$data);
+                    }
+                });
+                
+                console.log('准备挂载Vue应用...');
+                window.vueApp = app.mount('#app');
+                console.log('Vue应用挂载成功！', window.vueApp);
+                
+            } catch (error) {
+                console.error('Vue应用创建或挂载失败:', error);
+            }
+        }
+    </script>
+</body>
+</html>

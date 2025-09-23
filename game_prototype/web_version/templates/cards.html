@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>卡牌图鉴 - 天机变</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Microsoft YaHei', 'Noto Serif SC', serif;
+            background: linear-gradient(135deg, #0f0f23 0%, #1a1a2e 25%, #16213e 50%, #0f3460 75%, #0f0f23 100%);
+            min-height: 100vh;
+            color: #fff;
+            overflow-x: hidden;
+        }
+        
+        .card-gallery {
+            padding: 2rem;
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+        
+        .filter-bar {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+        
+        .filter-button {
+            background: rgba(255, 215, 0, 0.2);
+            border: 2px solid rgba(255, 215, 0, 0.5);
+            color: #ffd700;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            margin: 0.25rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        
+        .filter-button:hover {
+            background: rgba(255, 215, 0, 0.3);
+            border-color: #ffd700;
+            transform: translateY(-2px);
+        }
+        
+        .filter-button.active {
+            background: linear-gradient(45deg, #ffd700, #ffed4e);
+            color: #0f0f23;
+            border-color: #ffd700;
+            box-shadow: 0 4px 15px rgba(255, 215, 0, 0.4);
+        }
+        
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-top: 2rem;
+        }
+        
+        .card-item {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.05));
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            padding: 1.5rem;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .card-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(255, 215, 0, 0.2);
+            border-color: #ffd700;
+        }
+        
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1rem;
+        }
+        
+        .card-name {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #ffd700;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        
+        .card-type {
+            background: rgba(255, 215, 0, 0.2);
+            color: #ffd700;
+            padding: 0.25rem 0.75rem;
+            border-radius: 20px;
+            font-size: 0.875rem;
+            border: 1px solid rgba(255, 215, 0, 0.5);
+        }
+        
+        .card-element {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            margin-left: 0.5rem;
+        }
+        
+        .element-金 { background: linear-gradient(45deg, #ffd700, #ffed4e); color: #0f0f23; }
+        .element-木 { background: linear-gradient(45deg, #22c55e, #16a34a); color: white; }
+        .element-水 { background: linear-gradient(45deg, #3b82f6, #1d4ed8); color: white; }
+        .element-火 { background: linear-gradient(45deg, #ef4444, #dc2626); color: white; }
+        .element-土 { background: linear-gradient(45deg, #a3a3a3, #737373); color: white; }
+        .element-无 { background: linear-gradient(45deg, #8b5cf6, #7c3aed); color: white; }
+        
+        .card-description {
+            color: #e5e7eb;
+            line-height: 1.6;
+            margin-bottom: 1rem;
+            font-size: 0.9rem;
+        }
+        
+        .card-stats {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 1rem;
+            padding-top: 1rem;
+            border-top: 1px solid rgba(255, 215, 0, 0.2);
+        }
+        
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: #ffd700;
+            font-weight: 500;
+        }
+        
+        .stat-icon {
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .search-box {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border-radius: 10px;
+            border: 2px solid rgba(255, 215, 0, 0.3);
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+            font-size: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .search-box:focus {
+            outline: none;
+            border-color: #ffd700;
+            box-shadow: 0 0 10px rgba(255, 215, 0, 0.3);
+        }
+        
+        .search-box::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+        
+        .back-button {
+            position: fixed;
+            top: 2rem;
+            left: 2rem;
+            background: rgba(255, 215, 0, 0.2);
+            border: 2px solid rgba(255, 215, 0, 0.5);
+            color: #ffd700;
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            text-decoration: none;
+            font-weight: 500;
+            transition: all 0.3s ease;
+            z-index: 1000;
+        }
+        
+        .back-button:hover {
+            background: rgba(255, 215, 0, 0.3);
+            border-color: #ffd700;
+            transform: translateY(-2px);
+            color: #ffd700;
+        }
+        
+        .category-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: rgba(255, 215, 0, 0.2);
+            color: #ffd700;
+            padding: 0.25rem 0.5rem;
+            border-radius: 10px;
+            font-size: 0.75rem;
+            border: 1px solid rgba(255, 215, 0, 0.5);
+        }
+        
+        .card-effect {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.75rem;
+            border-radius: 8px;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #d1d5db;
+            border-left: 3px solid #ffd700;
+        }
+        
+        @media (max-width: 768px) {
+            .cards-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .card-gallery {
+                padding: 1rem;
+            }
+            
+            .back-button {
+                top: 1rem;
+                left: 1rem;
+                padding: 0.5rem 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <a href="/" class="back-button">
+        <i class="fas fa-arrow-left"></i> 返回主页
+    </a>
+
+    <div id="app" class="card-gallery">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-yellow-400 mb-4">
+                <i class="fas fa-scroll"></i> 卡牌图鉴
+            </h1>
+            <p class="text-gray-300 text-lg">探索天机变世界中的所有卡牌</p>
+        </div>
+
+        <div class="filter-bar">
+            <div class="mb-4">
+                <input 
+                    type="text" 
+                    v-model="searchQuery" 
+                    placeholder="搜索卡牌名称..." 
+                    class="search-box"
+                >
+            </div>
+            
+            <div class="flex flex-wrap justify-center">
+                <button 
+                    v-for="filter in filters" 
+                    :key="filter.key"
+                    @click="activeFilter = filter.key"
+                    :class="['filter-button', { active: activeFilter === filter.key }]"
+                >
+                    <i :class="filter.icon"></i> [[ filter.name ]]
+                </button>
+            </div>
+        </div>
+
+        <div class="text-center mb-4">
+            <span class="text-gray-300">
+                显示 [[ filteredCards.length ]] 张卡牌
+                <span v-if="activeFilter !== 'all'">（[[ filters.find(f => f.key === activeFilter)?.name ]]）</span>
+            </span>
+        </div>
+
+        <div class="cards-grid">
+            <div 
+                v-for="card in filteredCards" 
+                :key="card.id"
+                class="card-item"
+            >
+                <div class="category-badge">[[ card.category || card.type ]]</div>
+                
+                <div class="card-header">
+                    <h3 class="card-name">[[ card.name ]]</h3>
+                    <div class="flex items-center">
+                        <span class="card-type">[[ card.type ]]</span>
+                        <span :class="['card-element', `element-${card.element}`]">
+                            [[ card.element ]]
+                        </span>
+                    </div>
+                </div>
+                
+                <p class="card-description">[[ card.description ]]</p>
+                
+                <div v-if="card.effect" class="card-effect">
+                    <strong>效果：</strong>[[ card.effect ]]
+                </div>
+                
+                <div class="card-stats">
+                    <div class="stat-item">
+                        <div class="stat-icon">💎</div>
+                        <span>消耗: [[ card.cost ]]</span>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-icon">⚡</div>
+                        <span>威力: [[ card.power ]]</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div v-if="filteredCards.length === 0" class="text-center mt-8">
+            <div class="text-gray-400 text-xl">
+                <i class="fas fa-search"></i>
+                <p class="mt-2">没有找到匹配的卡牌</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            delimiters: ['[[', ']]'],
+            data() {
+                return {
+                    cards: [],
+                    searchQuery: '',
+                    activeFilter: 'all',
+                    filters: [
+                        { key: 'all', name: '所有', icon: 'fas fa-th' },
+                        { key: '六十四卦', name: '卦象', icon: 'fas fa-yin-yang' },
+                        { key: '天时卡', name: '天时', icon: 'fas fa-sun' },
+                        { key: '地利卡', name: '地利', icon: 'fas fa-mountain' },
+                        { key: '人和卡', name: '人和', icon: 'fas fa-users' }
+                    ]
+                }
+            },
+            computed: {
+                filteredCards() {
+                    let filtered = this.cards;
+                    
+                    // 按类型筛选
+                    if (this.activeFilter !== 'all') {
+                        filtered = filtered.filter(card => card.type === this.activeFilter);
+                    }
+                    
+                    // 按搜索词筛选
+                    if (this.searchQuery.trim()) {
+                        const query = this.searchQuery.toLowerCase();
+                        filtered = filtered.filter(card => 
+                            card.name.toLowerCase().includes(query) ||
+                            card.description.toLowerCase().includes(query) ||
+                            (card.effect && card.effect.toLowerCase().includes(query))
+                        );
+                    }
+                    
+                    return filtered;
+                }
+            },
+            async mounted() {
+                try {
+                    const response = await fetch('/static/data/cards.json');
+                    this.cards = await response.json();
+                    console.log('加载了', this.cards.length, '张卡牌');
+                } catch (error) {
+                    console.error('加载卡牌数据失败:', error);
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
