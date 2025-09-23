@@ -18,6 +18,11 @@ class Card(BaseModel):
     effects: Optional[List[Dict[str, Any]]] = Field(default_factory=list)
     link: Optional[str] = None
 
+class StatusEffect(BaseModel):
+    name: str
+    duration: int
+    value: int
+
 class Player(BaseModel):
     id: str
     name: str
@@ -31,6 +36,7 @@ class Player(BaseModel):
     yang: int = 50
     elements: Dict[str, int] = Field(default_factory=dict)
     hand: List[Card] = Field(default_factory=list)
+    status_effects: List[StatusEffect] = Field(default_factory=list)
     is_bot: bool = False
     online: bool = True
     position: int = 5
@@ -39,6 +45,7 @@ class GameState(BaseModel):
     game_id: str
     players: Dict[str, Player] = Field(default_factory=dict)
     current_player_id: Optional[str] = None
+    action_points: int = 1
     turn: int = 1
     phase: str = "setup"
     board: Dict[str, Optional[str]] = Field(default_factory=dict) # position -> card_id
@@ -46,6 +53,7 @@ class GameState(BaseModel):
     wuxing: str = "木"
     ganzhi: str = "甲子"
     jieqi: str = "立春"
+    deck: List[Card] = Field(default_factory=list)
     discard_pile: List[str] = Field(default_factory=list)
     logs: List[Dict[str, Any]] = Field(default_factory=list)
     status: str = "waiting_for_players"

@@ -12,24 +12,43 @@ document.addEventListener('DOMContentLoaded', () => {
     const startGameBtn = document.getElementById('start-game-btn');
 
     const gameActionsEl = document.getElementById('game-actions');
-    const startControlsEl = document.getElementById('start-controls');
+    const lobbyControlsEl = document.getElementById('lobby-controls');
+    const gameIdInput = document.getElementById('game-id-input');
+    const joinGameBtn = document.getElementById('join-game-btn');
 
     // --- Game State ---
     let selected_card_id = null;
     let my_player_id = null;
+    let is_moving = false;
+    let current_game_id = null;
 
     // --- Socket Event Handlers ---
     socket.on('connect', () => {
         console.log('Connected to server!');
     });
 
+    socket.on('game_created', (data) => {
+        current_game_id = data.game_id;
+        addLog(`Game created with ID: ${current_game_id}. Joining game...`);
+        socket.emit('join_game', { game_id: current_game_id });
+    });
+
     socket.on('player_assignment', (data) => {
         my_player_id = data.player_id;
         console.log(`Assigned to player: ${my_player_id}`);
+        addLog(`You have been assigned to player: ${my_player_id}`);
     });
 
     socket.on('game_state_update', (gameState) => {
         console.log('Received game state update:', gameState);
+        lobbyControlsEl.style.display = 'none';
+        gameActionsEl.style.display = 'block';
+        document.getElementById('game-info').innerHTML = `
+            <p><strong>Game ID:</strong> ${gameState.game_id}</p>
+            <p><strong>Status:</strong> <span id="game-status">${gameState.status}</span></p>
+            <p><strong>Current Player:</strong> <span id="current-player"></span></p>
+            <p><strong>Deck:</strong> ${gameState.deck.length} cards</p>
+        `;
         updateUI(gameState);
     });
 
@@ -50,14 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const currentPlayer = gameState.players[gameState.current_player_id];
         currentPlayerEl.textContent = currentPlayer ? currentPlayer.name : 'N/A';
 
-        // Show/hide controls
-        if (gameState.status === 'active') {
-            startControlsEl.style.display = 'none';
-            gameActionsEl.style.display = 'block';
-        } else {
-            startControlsEl.style.display = 'block';
-            gameActionsEl.style.display = 'none';
-        }
+        // This logic is now handled by the game_state_update handler
 
         // Update players list
         playersListEl.innerHTML = '';
@@ -110,6 +122,15 @@ document.addEventListener('DOMContentLoaded', () => {
         if (gameState.logs) {
             gameState.logs.forEach(log => addLog(log));
         }
+
+        // Update board highlights
+        document.querySelectorAll('.palace').forEach(p => p.classList.remove('player-here'));
+        if (me && me.position) {
+            const playerPalace = document.querySelector(`.palace[data-pos="${me.position}"]`);
+            if (playerPalace) {
+                playerPalace.classList.add('player-here');
+            }
+        }
     }
 
     function addLog(message) {
@@ -124,10 +145,20 @@ document.addEventListener('DOMContentLoaded', () => {
         const numPlayers = parseInt(numPlayersInput.value, 10);
         if (numPlayers > 0 && numPlayers <= 4) {
             const playerNames = Array.from({ length: numPlayers }, (_, i) => `Player ${i + 1}`);
-            addLog(`Starting game with ${numPlayers} players...`);
+            addLog(`Creating game with ${numPlayers} players...`);
             socket.emit('start_game', { num_players: numPlayers, player_names: playerNames });
         } else {
             alert('Please enter a number of players between 1 and 4.');
+        }
+    });
+
+    joinGameBtn.addEventListener('click', () => {
+        const gameId = gameIdInput.value.trim();
+        if (gameId) {
+            addLog(`Joining game: ${gameId}`);
+            socket.emit('join_game', { game_id: gameId });
+        } else {
+            alert('Please enter a Game ID.');
         }
     });
 
@@ -138,6 +169,30 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             alert('Please select a card to play.');
         }
+    });
+
+    document.getElementById('meditate-btn').addEventListener('click', () => {
+        socket.emit('player_action', { action: 'meditate' });
+    });
+
+    document.getElementById('move-btn').addEventListener('click', () => {
+        is_moving = true;
+        addLog('Select a palace to move to.');
+        // Maybe add a visual indicator that we are in "move mode"
+    });
+
+    document.querySelectorAll('.palace').forEach(palace => {
+        palace.addEventListener('click', () => {
+            if (is_moving) {
+                const position = parseInt(palace.dataset.pos, 10);
+                socket.emit('player_action', { action: 'move', position: position });
+                is_moving = false;
+            }
+        });
+    });
+
+    document.getElementById('study-btn').addEventListener('click', () => {
+        socket.emit('player_action', { action: 'study' });
     });
 
     document.getElementById('end-turn-btn').addEventListener('click', () => {

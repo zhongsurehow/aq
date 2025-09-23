@@ -52,28 +52,38 @@ header h1 {
     border-radius: 5px;
 }
 
-#board-zones {
-    display: flex;
-    justify-content: space-around;
-    align-items: center;
-    height: 150px;
+#board-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: 10px;
+    width: 300px;
+    height: 300px;
+    margin: 20px auto;
 }
 
-.zone {
-    width: 100px;
-    height: 100px;
-    border-radius: 50%;
+.palace {
+    border: 1px solid #8b4513;
+    border-radius: 5px;
     display: flex;
     justify-content: center;
     align-items: center;
-    font-size: 1.5em;
-    font-weight: bold;
+    font-size: 1.2em;
+    cursor: pointer;
+    background-color: #fff8dc;
+}
+
+.palace.center {
+    grid-column: 2;
+    grid-row: 2;
+    background-color: #daa520;
     color: white;
 }
 
-#zone-tian { background-color: #87ceeb; } /* SkyBlue */
-#zone-ren { background-color: #98fb98; } /* PaleGreen */
-#zone-di { background-color: #cd853f; } /* Peru */
+.palace.player-here {
+    box-shadow: 0 0 10px 3px #ff6b6b;
+    font-weight: bold;
+}
 
 
 #players-container {

@@ -12,18 +12,23 @@
         <header>
             <h1>天机变</h1>
             <div id="game-info">
-                <p><strong>Status:</strong> <span id="game-status">Waiting for game to start...</span></p>
-                <p><strong>Current Player:</strong> <span id="current-player">N/A</span></p>
+                <!-- Game info will be dynamically inserted here by game.js -->
             </div>
         </header>
 
         <main id="main-content">
             <div id="game-board">
                 <h2>Game Board</h2>
-                <div id="board-zones">
-                    <div class="zone" id="zone-tian">天</div>
-                    <div class="zone" id="zone-ren">人</div>
-                    <div class="zone" id="zone-di">地</div>
+                <div id="board-grid">
+                    <div class="palace" data-pos="8">艮 (Gen)</div>
+                    <div class="palace" data-pos="9">离 (Li)</div>
+                    <div class="palace" data-pos="2">坤 (Kun)</div>
+                    <div class="palace" data-pos="1">坎 (Kan)</div>
+                    <div class="palace center" data-pos="5">中 (Center)</div>
+                    <div class="palace" data-pos="3">震 (Zhen)</div>
+                    <div class="palace" data-pos="6">乾 (Qian)</div>
+                    <div class="palace" data-pos="4">巽 (Xun)</div>
+                    <div class="palace" data-pos="7">兑 (Dui)</div>
                 </div>
             </div>
 
@@ -44,13 +49,25 @@
 
         <div id="controls">
             <h2>Controls</h2>
-            <div id="start-controls">
-                <label for="num-players">Number of Players:</label>
-                <input type="number" id="num-players" value="2" min="1" max="4">
-                <button id="start-game-btn">Start New Game</button>
+            <div id="lobby-controls">
+                <div id="start-controls">
+                    <h3>Create a New Game</h3>
+                    <label for="num-players">Number of Players:</label>
+                    <input type="number" id="num-players" value="2" min="1" max="4">
+                    <button id="start-game-btn">Create Game</button>
+                </div>
+                <div id="join-controls">
+                    <h3>Join an Existing Game</h3>
+                    <label for="game-id-input">Game ID:</label>
+                    <input type="text" id="game-id-input" placeholder="Enter Game ID">
+                    <button id="join-game-btn">Join Game</button>
+                </div>
             </div>
             <div id="game-actions" style="display: none;">
                 <button id="play-card-btn">Play Selected Card</button>
+                <button id="meditate-btn">Meditate (Gain 3 Qi)</button>
+                <button id="move-btn">Move</button>
+                <button id="study-btn">Study (Cost 2 Qi, Draw 1 Card)</button>
                 <button id="end-turn-btn">End Turn</button>
             </div>
         </div>

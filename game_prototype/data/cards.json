@@ -11,20 +11,14 @@
       "trigram": "qian",
       "effects": [
         {
-          "type": "MODIFY_ATTRIBUTE",
-          "attribute": "yang",
-          "value": 3,
-          "description": "增加3点阳气"
-        },
-        {
           "type": "DRAW_CARDS",
-          "amount": 1,
-          "description": "抽取1张卡牌"
+          "amount": 2,
+          "description": "天道酬勤，获得2张新牌"
         },
         {
-          "type": "GAIN_AP",
+          "type": "GAIN_ACTION_POINT",
           "amount": 1,
-          "description": "获得1点行动力"
+          "description": "乾阳之力，本回合可额外行动一次"
         }
       ],
       "conditions": [
@@ -49,20 +43,16 @@
       "trigram": "kun",
       "effects": [
         {
-          "type": "MODIFY_ATTRIBUTE",
-          "attribute": "yin",
-          "value": 3,
-          "description": "增加3点阴气"
+          "type": "APPLY_STATUS",
+          "status": "defense_up",
+          "value": 2,
+          "duration": 2,
+          "description": "厚德载物，获得2点防御，持续2回合"
         },
         {
           "type": "HEAL",
-          "amount": 2,
-          "description": "恢复2点生命值"
-        },
-        {
-          "type": "GAIN_DEFENSE",
-          "amount": 2,
-          "description": "获得2点防御力"
+          "amount": 3,
+          "description": "大地滋养，恢复3点生命值"
         }
       ],
       "conditions": [
