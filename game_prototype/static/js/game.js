@@ -27,6 +27,15 @@ document.addEventListener('DOMContentLoaded', () => {
         console.log('Connected to server!');
     });
 
+    socket.on('daily_hexagram', (hexagram) => {
+        const nameEl = document.getElementById('daily-hexagram-name');
+        const descEl = document.getElementById('daily-hexagram-desc');
+        if (nameEl && descEl) {
+            nameEl.textContent = `今日之卦: ${hexagram.name}`;
+            descEl.textContent = hexagram.description;
+        }
+    });
+
     socket.on('game_created', (data) => {
         current_game_id = data.game_id;
         addLog(`Game created with ID: ${current_game_id}. Joining game...`);
@@ -55,6 +64,14 @@ document.addEventListener('DOMContentLoaded', () => {
     socket.on('error', (data) => {
         console.error('Server Error:', data.message);
         addLog(`Error: ${data.message}`);
+    });
+
+    socket.on('game_over', (gameState) => {
+        const modal = document.getElementById('game-over-modal');
+        const winnerEl = document.getElementById('winner-announcement');
+        const winner = gameState.players[gameState.winner];
+        winnerEl.textContent = `The winner is ${winner.name}!`;
+        modal.style.display = 'flex';
     });
 
     // --- UI Update Functions ---
@@ -216,4 +233,9 @@ document.addEventListener('DOMContentLoaded', () => {
         socket.emit('player_action', { action: 'end_turn' });
     });
 
+    document.getElementById('close-modal-btn').addEventListener('click', () => {
+        document.getElementById('game-over-modal').style.display = 'none';
+        // Maybe reset the lobby UI here
+        lobbyControlsEl.style.display = 'block';
+    });
 });

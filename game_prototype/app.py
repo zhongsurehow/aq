@@ -68,6 +68,15 @@ class GameManager:
 
 # --- Global Instance ---
 game_manager = GameManager()
+daily_hexagram: Card = None
+
+def select_daily_hexagram():
+    """Selects a random hexagram for the day."""
+    global daily_hexagram
+    if game_manager.all_cards:
+        # For now, just pick a random card. Later, this could be based on the date.
+        daily_hexagram = random.choice(game_manager.all_cards)
+        print(f"Hexagram of the day: {daily_hexagram.name}")
 
 # --- Socket.IO Event Handlers ---
 
@@ -78,6 +87,8 @@ def index():
 @socketio.on('connect')
 def handle_connect():
     print(f"Client connected: {request.sid}")
+    if daily_hexagram:
+        emit('daily_hexagram', daily_hexagram.model_dump())
 
 @socketio.on('disconnect')
 def handle_disconnect():
@@ -120,5 +131,9 @@ def handle_player_action(data):
     game.process_player_action(player_id, data)
     socketio.emit('game_state_update', game.state.model_dump(), to=game.state.game_id)
 
+    if game.state.status == 'finished':
+        socketio.emit('game_over', game.state.model_dump(), to=game.state.game_id)
+
 if __name__ == '__main__':
+    select_daily_hexagram()
     socketio.run(app, host='0.0.0.0', port=9000, debug=True, allow_unsafe_werkzeug=True)

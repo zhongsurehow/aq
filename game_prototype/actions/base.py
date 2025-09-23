@@ -1,11 +1,13 @@
 from abc import ABC, abstractmethod
 from game_prototype.data_models import GameState
+from game_prototype.game_logic import Game
 
 class Action(ABC):
     """Abstract base class for all game actions."""
 
-    def __init__(self, game_state: GameState, player_id: str, action_data: dict):
-        self.game_state = game_state
+    def __init__(self, game: Game, player_id: str, action_data: dict):
+        self.game = game
+        self.game_state = game.state
         self.player_id = player_id
         self.action_data = action_data
         self.player = self.game_state.players[player_id]

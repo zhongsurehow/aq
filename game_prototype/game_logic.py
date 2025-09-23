@@ -34,14 +34,15 @@ class Game:
         action_class = ACTION_CLASSES.get(action_type)
 
         if not action_class:
-            return self.state # Or raise an error
+            return self.state
 
         if self.state.action_points <= 0 and action_type != 'end_turn':
             return self.state
 
-        action = action_class(self.state, player_id, action_data)
+        action = action_class(self, player_id, action_data)
 
         if action.validate():
+            # I need to re-assign self.state because the action returns a new state
             self.state = action.execute()
             if action_type != 'end_turn':
                 self.state.action_points -= 1
@@ -49,7 +50,19 @@ class Game:
         if self.state.action_points <= 0 or action_type == 'end_turn':
             self._end_turn(player_id)
 
+        self._check_game_over()
         return self.state
+
+    def _add_log(self, action_type: str, player_id: str = None, details: dict = None, message: str = ""):
+        """Adds a structured log entry."""
+        log = LogEntry(
+            turn=self.state.turn,
+            player_id=player_id,
+            action_type=action_type,
+            details=details or {},
+            message=message
+        )
+        self.state.logs.append(log)
 
     def _end_turn(self, player_id: str):
         player = self.state.players[player_id]
@@ -58,7 +71,14 @@ class Game:
         self._process_status_effects(player)
 
         pos = player.position
-        # ... palace effects
+        log_message = f"{player.name} ends their turn."
+        if pos == 1: player.qi += 2
+        elif pos == 2: player.defense += 1
+        elif pos == 3: player.temp_attack_bonus += 1
+        elif pos == 6: player.yang += 1
+        elif pos == 8: player.defense += 2
+        elif pos == 9: player.dao += 1
+        self._add_log("END_TURN", player_id, {}, log_message)
 
         player_ids = list(self.state.players.keys())
         current_index = player_ids.index(player_id)
@@ -68,7 +88,11 @@ class Game:
 
         if next_index == 0:
             self.state.turn += 1
-            # ... wuxing cycle
+            wuxing_cycle = ['木', '火', '土', '金', '水']
+            current_wuxing_index = wuxing_cycle.index(self.state.wuxing)
+            next_wuxing_index = (current_wuxing_index + 1) % len(wuxing_cycle)
+            self.state.wuxing = wuxing_cycle[next_wuxing_index]
+            self._add_log("WUXING_SHIFT", details={"new_wuxing": self.state.wuxing}, message=f"It is now the {self.state.wuxing} round.")
 
     def _process_status_effects(self, player: Player):
         new_status_effects = []
@@ -80,7 +104,18 @@ class Game:
                 new_status_effects.append(effect)
         player.status_effects = new_status_effects
 
-    # --- Effect System ---
+    def _check_game_over(self):
+        if self.state.status == 'finished': return
+        living_players = [p for p in self.state.players.values() if p.health > 0]
+        if len(living_players) <= 1:
+            self.state.status = 'finished'
+            winner = living_players[0] if living_players else None
+            if winner:
+                self.state.winner = winner.id
+                self._add_log("GAME_OVER", details={"winner": winner.id}, message=f"Game Over! The winner is {winner.name}!")
+            else:
+                self._add_log("GAME_OVER", details={}, message="Game Over! It's a draw.")
+
     def _initialize_effect_handlers(self):
         self.EFFECT_HANDLERS = {
             "MODIFY_ATTRIBUTE": self._effect_modify_attribute,
@@ -93,8 +128,7 @@ class Game:
     def apply_effects(self, player_id: str, card_effects: list[dict], card_element: str):
         is_boosted = (card_element == self.state.wuxing)
         if is_boosted:
-            # self._add_log(...)
-            pass
+            self._add_log("WUXING_BONUS", player_id, {"element": card_element}, f"Heavenly Opportunity! The power of {card_element} is amplified.")
         for effect in card_effects:
             handler = self.EFFECT_HANDLERS.get(effect.get("type"))
             if handler:
@@ -105,7 +139,13 @@ class Game:
         source_player = self.state.players.get(source_player_id)
         if not source_player: return []
         if target_type == "self": targets.append(source_player)
-        # ... other target logic
+        elif target_type == "opponent":
+            opponents = [p for p_id, p in self.state.players.items() if p_id != source_player_id]
+            if opponents: targets.append(opponents[0])
+        elif target_type == "all_opponents":
+            targets.extend([p for p_id, p in self.state.players.items() if p_id != source_player_id])
+        elif target_type == "all_allies":
+            targets.append(source_player)
         return targets
 
     def _effect_modify_attribute(self, player_id: str, effect: dict, is_boosted: bool):
@@ -114,16 +154,14 @@ class Game:
         targets = self._get_targets(player_id, effect.get("target", "self"))
         for target_player in targets:
             if attribute and hasattr(target_player, attribute):
-                current_val = getattr(target_player, attribute)
-                setattr(target_player, attribute, current_val + amount)
+                setattr(target_player, attribute, getattr(target_player, attribute) + amount)
 
     def _effect_draw_cards(self, player_id: str, effect: dict, is_boosted: bool):
         amount = effect.get("amount", 0) + (1 if is_boosted else 0)
         player = self.state.players.get(player_id)
         if player and self.state.deck:
             for _ in range(amount):
-                if self.state.deck:
-                    player.hand.append(self.state.deck.pop())
+                if self.state.deck: player.hand.append(self.state.deck.pop())
 
     def _effect_gain_action_point(self, player_id: str, effect: dict, is_boosted: bool):
         self.state.action_points += effect.get("amount", 0) + (1 if is_boosted else 0)
@@ -131,12 +169,11 @@ class Game:
     def _effect_apply_status(self, player_id: str, effect: dict, is_boosted: bool):
         targets = self._get_targets(player_id, effect.get("target", "self"))
         for target_player in targets:
-            status = StatusEffect(
+            target_player.status_effects.append(StatusEffect(
                 name=effect.get("status"),
                 duration=effect.get("duration", 0) + (1 if is_boosted else 0),
                 value=effect.get("value", 0)
-            )
-            target_player.status_effects.append(status)
+            ))
 
     def _effect_heal(self, player_id: str, effect: dict, is_boosted: bool):
         amount = effect.get("amount", 0) + (1 if is_boosted else 0)
